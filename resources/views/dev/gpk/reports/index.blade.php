@@ -10,8 +10,8 @@
             <td>{{ $report->jumlah_siswa }} siswa</td>
             <td>{{ $report->jumlah_catatan }} catatan</td>
             <td>{{ $report->tanggal_dibuat->locale('id')->translatedFormat('d M Y') }}</td>
-            <td><x-preview.status-badge :status="$report->status_laporan" /></td>
+            <td><x-preview.status-badge :status="$report->status_laporan" /><div class="small text-muted">{{ $report->status_laporan === 'Tersedia' ? 'Sudah dipublikasikan' : 'Draft: belum dipublikasikan' }}</div></td>
             <td><a class="abk-button text-decoration-none" href="{{ route('dev.gpk.reports.show',$report) }}">{{ $report->status_laporan === 'Tersedia' ? 'Lihat Laporan' : 'Kelola Laporan' }}</a></td>
-        </tr>@empty<tr><td colspan="6" class="abk-empty-cell">Belum ada laporan bulanan. Laporan pertama akan muncul otomatis setelah akhir bulan yang memiliki catatan terverifikasi.</td></tr>@endforelse</tbody>
+        </tr>@empty<tr><td colspan="6" class="abk-empty-cell">Belum ada laporan bulanan. Laporan muncul setelah bulan berakhir sesuai tahun ajaran yang terdaftar. Periksa filter semester dan tahun ajaran.</td></tr>@endforelse</tbody>
     </table></div></section><x-preview.pagination :paginator="$reports" />
 </x-layouts.preview>

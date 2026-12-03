@@ -47,7 +47,7 @@ class WorkflowPushNotifier
         SendPushNotification::dispatch($principalIds, [
             'title' => 'Laporan bulanan tersedia',
             'body' => 'GPK telah mempublikasikan laporan '.$report->periode_bulan->locale('id')->translatedFormat('F Y').'.',
-            'url' => route('dev.principal.period', ['bulan' => $report->periode_bulan->format('Y-m')]),
+            'url' => route('dev.principal.period', ['periode' => $report->periode_bulan->locale('id')->translatedFormat('F Y')]),
             'tag' => 'laporan-bulanan-'.$report->getKey(),
         ]);
     }

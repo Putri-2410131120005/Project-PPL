@@ -440,12 +440,8 @@ class GpkController extends Controller
         if (! empty($filters['siswa'])) {
             $selectedStudent = $students->first(fn (array $student) => (int) ($student['id_siswa'] ?? 0) === (int) $filters['siswa']);
             abort_unless($selectedStudent, 404);
-            $student = Siswa::query()->findOrFail($filters['siswa']);
-            $periodStart = CarbonImmutable::parse($laporan->periode_bulan)->startOfMonth();
-            $selectedStudent['records'] = $this->laporanBulananService
-                ->recordsForStudent($student, $periodStart, $periodStart->endOfMonth())
-                ->map(fn (array $record) => [...$record, 'date' => $record['date']->toDateString()])
-                ->all();
+            // Display the same stored records used in the report and PDF.
+            $selectedStudent['records'] = $selectedStudent['records'] ?? [];
         }
 
         return view('dev.gpk.reports.show', $this->context($gpk) + compact('laporan', 'students', 'selectedStudent'));

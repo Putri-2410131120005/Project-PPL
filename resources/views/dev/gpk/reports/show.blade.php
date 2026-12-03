@@ -12,7 +12,7 @@
         @if ($laporan->status_laporan !== 'Tersedia')
             <form method="POST" action="{{ route('dev.gpk.reports.publish', $laporan) }}" data-confirm-form data-confirm-title="Publikasikan laporan?" data-confirm-message="Laporan bulanan akan dikirim dan tersedia untuk Kepala Sekolah." data-confirm-button="Publikasikan">
                 @csrf
-                <button class="abk-dark-button" type="submit">Publikasikan</button>
+                <button class="abk-dark-button" type="submit">Publikasikan ke Kepala Sekolah</button>
             </form>
         @endif
         <a class="abk-outline-button" href="{{ route('dev.gpk.reports.pdf.download', $laporan) }}">Unduh PDF</a>

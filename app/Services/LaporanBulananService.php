@@ -10,6 +10,7 @@ use App\Models\LaporanPerkembangan;
 use App\Models\Pengguna;
 use App\Models\RekapPerkembangan;
 use App\Models\Siswa;
+use App\Models\TahunAjaran;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,12 +23,28 @@ class LaporanBulananService
 
     public function publish(LaporanBulanan $report, Pengguna $gpk): void
     {
+        $actor = $gpk->fresh(['role']);
+        if ($actor?->status_akun !== 'Aktif' || $actor?->role?->nama_role !== 'GPK') {
+            throw new DomainException('Hanya GPK aktif yang dapat mempublikasikan laporan.');
+        }
+
         DB::transaction(function () use ($report, $gpk): void {
             $locked = LaporanBulanan::query()->lockForUpdate()->findOrFail($report->getKey());
             if ($locked->status_laporan !== 'Belum Tersedia' || $locked->id_publikator !== null || $locked->tanggal_publikasi !== null) {
                 throw new DomainException('Laporan sudah dipublikasikan atau status publikasinya tidak konsisten.');
             }
+            $month = CarbonImmutable::parse($locked->periode_bulan->toDateString(), 'Asia/Makassar')->startOfMonth();
+            if ($month->endOfMonth()->gte(CarbonImmutable::now('Asia/Makassar'))) {
+                throw new DomainException('Laporan baru dapat dipublikasikan setelah bulan berakhir.');
+            }
+            $snapshot = $this->snapshot($month, $month->endOfMonth());
+            if (empty($snapshot['students'])) {
+                throw new DomainException('Belum ada siswa untuk laporan periode ini.');
+            }
             $locked->forceFill([
+                'data_laporan' => $snapshot,
+                'jumlah_siswa' => count($snapshot['students']),
+                'jumlah_catatan' => collect($snapshot['students'])->sum('jumlah_catatan'),
                 'status_laporan' => 'Tersedia',
                 'id_publikator' => $gpk->getKey(),
                 'tanggal_publikasi' => now(),
@@ -43,7 +60,12 @@ class LaporanBulananService
         });
 
         $report->refresh();
-        $this->pushNotifier->monthlyReportPublished($report);
+        // Publication is already committed; notification failure must not report it as failed.
+        try {
+            $this->pushNotifier->monthlyReportPublished($report);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
     }
 
     /** Keep the monthly report compatible with Principal and Parent projections. */
@@ -53,12 +75,11 @@ class LaporanBulananService
             throw new DomainException('Hanya laporan bulanan yang sudah dipublikasikan GPK yang dapat diproyeksikan.');
         }
 
-        $start = CarbonImmutable::parse($report->periode_bulan, 'Asia/Makassar')->startOfMonth();
+        $start = CarbonImmutable::parse($report->periode_bulan->toDateString(), 'Asia/Makassar')->startOfMonth();
         $end = $start->endOfMonth();
         $period = $start->locale('id')->translatedFormat('F Y');
         $snapshots = collect($report->data_laporan['students'] ?? [])->keyBy('id_siswa');
-        $studentIds = $this->verifiedDevelopmentQuery($start, $end)->pluck('id_siswa')
-            ->concat($this->verifiedAssistanceQuery($start, $end)->pluck('id_siswa'))->unique();
+        $studentIds = $snapshots->keys();
 
         foreach (Siswa::query()->whereIn('id_siswa', $studentIds)->get() as $student) {
             $snapshot = $snapshots->get($student->getKey(), []);
@@ -71,13 +92,12 @@ class LaporanBulananService
             ]);
             $recap->fill(['ringkasan_perkembangan' => $summary, 'tanggal_rekap' => $end->endOfDay()])->save();
 
-            $developmentIds = $this->verifiedDevelopmentQuery($start, $end)->where('id_siswa', $student->getKey())
-                ->pluck('id_catatan_perkembangan');
+            $records = collect($snapshot['records'] ?? []);
+            $developmentIds = $records->where('type', 'perkembangan')->pluck('id')->filter();
             foreach ($developmentIds as $id) {
                 $recap->sumberCatatan()->firstOrCreate(['id_catatan_perkembangan' => $id], ['id_catatan_pendampingan' => null]);
             }
-            $assistanceIds = $this->verifiedAssistanceQuery($start, $end)->where('id_siswa', $student->getKey())
-                ->pluck('id_catatan_pendampingan');
+            $assistanceIds = $records->where('type', 'pendampingan')->pluck('id')->filter();
             foreach ($assistanceIds as $id) {
                 $recap->sumberCatatan()->firstOrCreate(['id_catatan_pendampingan' => $id], ['id_catatan_perkembangan' => null]);
             }
@@ -93,32 +113,45 @@ class LaporanBulananService
 
     public function synchronizeCompletedMonths(): void
     {
-        $today = now('Asia/Makassar')->toDateString();
-        $months = $this->verifiedDevelopmentQuery()->pluck('tanggal_catatan')
+        $currentMonth = CarbonImmutable::now('Asia/Makassar')->startOfMonth();
+        // Include every elapsed month in registered school years, even without verified notes.
+        $months = collect();
+        foreach (TahunAjaran::query()->get() as $year) {
+            $last = CarbonImmutable::parse($year->selesai_genap, 'Asia/Makassar')->startOfMonth();
+            for ($month = CarbonImmutable::parse($year->mulai_ganjil, 'Asia/Makassar')->startOfMonth();
+                $month->lte($last) && $month->lt($currentMonth); $month = $month->addMonth()) {
+                $months->push($month->toDateString());
+            }
+        }
+        $months = $months->concat($this->verifiedDevelopmentQuery()->pluck('tanggal_catatan'))
             ->concat($this->verifiedAssistanceQuery()->pluck('tanggal_catatan'))
             ->map(fn ($date) => CarbonImmutable::parse($date, 'Asia/Makassar')->startOfMonth()->toDateString())
-            ->filter(fn (string $month) => CarbonImmutable::parse($month, 'Asia/Makassar')->endOfMonth()->toDateString() <= $today)
-            ->unique()
-            ->sortDesc();
+            ->filter(fn (string $month) => $month < $currentMonth->toDateString())
+            ->unique()->sortDesc();
 
         foreach ($months as $monthDate) {
-            $month = CarbonImmutable::parse($monthDate, 'Asia/Makassar')->startOfMonth();
-            $report = LaporanBulanan::query()->whereDate('periode_bulan', $month->toDateString())->first()
-                ?? new LaporanBulanan(['periode_bulan' => $month->toDateString()]);
-            if ($report->exists && $report->status_laporan === 'Tersedia') {
-                continue;
-            }
-
-            $snapshot = $this->snapshot($month, $month->endOfMonth());
-            $report->forceFill([
-                'jumlah_siswa' => count($snapshot['students']),
-                'jumlah_catatan' => collect($snapshot['students'])->sum('jumlah_catatan'),
-                'data_laporan' => $snapshot,
+            $month = CarbonImmutable::parse($monthDate, 'Asia/Makassar');
+            // Unique period plus a row lock prevents concurrent page visits from duplicating
+            // a month or replacing a report that another GPK has just published.
+            $report = LaporanBulanan::query()->whereDate('periode_bulan', $monthDate)->firstOrCreate([], [
+                'periode_bulan' => $monthDate,
+                'data_laporan' => ['students' => []],
                 'status_laporan' => 'Belum Tersedia',
-                'tanggal_dibuat' => $month->endOfMonth()->endOfDay(),
-                'id_publikator' => null,
-                'tanggal_publikasi' => null,
-            ])->save();
+                'tanggal_dibuat' => now(),
+            ]);
+            DB::transaction(function () use ($report, $month): void {
+                $locked = LaporanBulanan::query()->lockForUpdate()->findOrFail($report->getKey());
+                if ($locked->status_laporan === 'Tersedia') {
+                    return;
+                }
+                $snapshot = $this->snapshot($month, $month->endOfMonth());
+                $locked->forceFill([
+                    'jumlah_siswa' => count($snapshot['students']),
+                    'jumlah_catatan' => collect($snapshot['students'])->sum('jumlah_catatan'),
+                    'data_laporan' => $snapshot,
+                    'tanggal_dibuat' => now(),
+                ])->save();
+            });
         }
     }
 
@@ -133,6 +166,7 @@ class LaporanBulananService
 
                 return [
                     'type' => 'perkembangan',
+                    'id' => $note->getKey(),
                     'date' => $note->tanggal_catatan,
                     'source' => 'Guru Mata Pelajaran'.($note->mataPelajaran ? ' · '.$note->mataPelajaran->nama_mapel : ''),
                     'author' => $note->pembuat?->nama,
@@ -153,6 +187,7 @@ class LaporanBulananService
 
                 return [
                     'type' => 'pendampingan',
+                    'id' => $note->getKey(),
                     'date' => $note->tanggal_catatan,
                     'source' => 'Tim Inklusi / Pendamping',
                     'author' => $note->pembuat?->nama,
@@ -180,7 +215,15 @@ class LaporanBulananService
 
     public function snapshot(CarbonImmutable $start, CarbonImmutable $end): array
     {
-        $students = Siswa::query()->where('status_siswa', 'Aktif')->with('kelas')->orderBy('nama_siswa')->get();
+        $notedIds = $this->verifiedDevelopmentQuery($start, $end)->pluck('id_siswa')
+            ->concat($this->verifiedAssistanceQuery($start, $end)->pluck('id_siswa'))->unique();
+        $students = Siswa::query()->where(function (Builder $query) use ($start, $end, $notedIds) {
+            $query->where(function (Builder $active) use ($start, $end) {
+                $active->where('status_siswa', 'Aktif')->whereHas('kelas.tahunAjaran', fn ($year) => $year
+                    ->whereDate('mulai_ganjil', '<=', $end->toDateString())
+                    ->whereDate('selesai_genap', '>=', $start->toDateString()));
+            })->orWhereIn('id_siswa', $notedIds);
+        })->with('kelas')->orderBy('nama_siswa')->get();
 
         return [
             'period_start' => $start->toDateString(),
@@ -211,6 +254,7 @@ class LaporanBulananService
             ->whereHas('pembuat.role', fn ($roles) => $roles->where('nama_role', 'Guru Mapel'))
             ->whereHas('verifikasi', fn ($verifications) => $verifications
                 ->where('status_verifikasi', 'Terverifikasi')
+                ->whereHas('verifikator.role', fn ($roles) => $roles->where('nama_role', 'GPK'))
                 ->whereColumn('verifikasi_catatan.versi_pengajuan', 'catatan_perkembangan.versi_pengajuan'));
     }
 
@@ -222,6 +266,7 @@ class LaporanBulananService
             ->whereHas('pembuat.role', fn ($roles) => $roles->where('nama_role', 'Tim Inklusi'))
             ->whereHas('verifikasi', fn ($verifications) => $verifications
                 ->where('status_verifikasi', 'Terverifikasi')
+                ->whereHas('verifikator.role', fn ($roles) => $roles->where('nama_role', 'GPK'))
                 ->whereColumn('verifikasi_catatan.versi_pengajuan', 'catatan_pendampingan.versi_pengajuan'));
     }
 }
