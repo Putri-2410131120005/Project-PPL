@@ -90,7 +90,6 @@ Route::middleware([EnsureGoogleStaff::class.':Tim Inklusi', PreventAuthenticated
     Route::get('/dashboard', [TimInklusiController::class, 'dashboard'])->name('dashboard');
     Route::get('/siswa', [TimInklusiController::class, 'students'])->name('students.index');
     Route::get('/siswa/{siswa}', [TimInklusiController::class, 'student'])->name('students.show');
-    Route::get('/siswa/{siswa}/rekomendasi', [TimInklusiController::class, 'recommendation'])->name('students.recommendation');
     Route::get('/siswa/{siswa}/catatan/tambah', [TimInklusiController::class, 'createNote'])->name('notes.create');
     Route::get('/siswa/{siswa}/perkembangan/{catatan}', [TimInklusiController::class, 'showDevelopmentNote'])->name('development-notes.show');
     Route::post('/catatan', [TimInklusiController::class, 'storeNote'])->name('notes.store');
@@ -105,6 +104,8 @@ Route::middleware([EnsureGoogleStaff::class.':GPK', PreventAuthenticatedPageCach
     Route::get('/dashboard', [GpkController::class, 'dashboard'])->name('dashboard');
     Route::get('/siswa', [GpkController::class, 'students'])->name('students.index');
     Route::get('/siswa/{siswa}', [GpkController::class, 'student'])->name('students.show');
+    Route::get('/siswa/{siswa}/catatan-pendampingan/tambah', [GpkController::class, 'createStudentNote'])->name('students.notes.create');
+    Route::post('/siswa/{siswa}/catatan-pendampingan', [GpkController::class, 'storeStudentNote'])->name('students.notes.store');
     Route::get('/catatan', [GpkController::class, 'notes'])->name('notes.index');
     Route::get('/catatan/{type}/{id}', [GpkController::class, 'note'])->whereIn('type', ['perkembangan', 'pendampingan'])->whereNumber('id')->name('notes.show');
     Route::post('/catatan/{type}/{id}/tinjau', [GpkController::class, 'claimNote'])->whereIn('type', ['perkembangan', 'pendampingan'])->whereNumber('id')->name('notes.claim');

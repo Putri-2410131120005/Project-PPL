@@ -15,7 +15,6 @@ Route::prefix('guru-mapel')->name('guru-mapel.')->group(function () {
         Route::get('dashboard', [GuruMapelController::class, 'dashboard'])->name('dashboard');
         Route::get('siswa', [GuruMapelController::class, 'students'])->name('students.index');
         Route::get('siswa/{siswa}', [GuruMapelController::class, 'student'])->whereNumber('siswa')->name('students.show');
-        Route::get('siswa/{siswa}/rekomendasi', [GuruMapelController::class, 'recommendations'])->whereNumber('siswa')->name('recommendations.show');
         Route::get('siswa/{siswa}/catatan/tambah', [GuruMapelController::class, 'create'])->whereNumber('siswa')->name('notes.create');
         Route::post('siswa/{siswa}/catatan', [GuruMapelController::class, 'store'])->block(10, 10)->whereNumber('siswa')->name('notes.store');
         Route::get('status-verifikasi', [GuruMapelController::class, 'status'])->name('notes.status');

@@ -9,6 +9,17 @@
             <div><small>Orang Tua / Wali</small><strong>{{ $siswa->relasiOrangTuaSiswa->map(fn ($relasi) => $relasi->orangTua?->pengguna?->nama)->filter()->join(', ') ?: '—' }}</strong></div>
         </div>
     </section>
+    @if (session('success'))<div class="alert alert-success" role="status">{{ session('success') }}</div>@endif
+    <div class="abk-gpk-page-actions"><a class="abk-button text-decoration-none" href="{{ route('dev.gpk.students.notes.create', $siswa) }}">Tambah Catatan Pendampingan</a></div>
+    <h2 class="abk-section-heading">Catatan Pendampingan GPK</h2>
+    <p class="abk-section-description">Catatan internal pendampingan yang dibuat oleh GPK siswa ini.</p>
+    <section class="abk-panel abk-gpk-source-list mb-4">
+        @forelse ($gpkNotes as $note)
+            <article class="abk-gpk-source-item"><div><strong>{{ $note->tanggal_catatan->locale('id')->translatedFormat('d M Y') }} · {{ $note->gpk?->nama ?: 'GPK' }}</strong><p>{{ $note->catatan }}</p>@if ($note->tindak_lanjut)<small><strong>Tindak lanjut:</strong> {{ $note->tindak_lanjut }}</small>@endif</div></article>
+        @empty
+            <div class="abk-empty-state"><h3>Belum ada catatan pendampingan GPK</h3><p>Tambahkan catatan dari kegiatan pendampingan siswa ini.</p></div>
+        @endforelse
+    </section>
     <h2 class="abk-section-heading">Perkembangan terverifikasi</h2>
     <p class="abk-section-description">Catatan yang disetujui GPK langsung tersedia bagi Orang Tua/Wali.</p>
     <section class="abk-panel overflow-hidden"><div class="table-responsive"><table class="table abk-table align-middle">

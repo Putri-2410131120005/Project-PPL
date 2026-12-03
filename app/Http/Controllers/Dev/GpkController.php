@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dev;
 
 use App\Http\Controllers\Controller;
 use App\Models\CatatanPendampingan;
+use App\Models\CatatanPendampinganGpk;
 use App\Models\CatatanPerkembangan;
 use App\Models\LaporanBulanan;
 use App\Models\Pengguna;
@@ -96,8 +97,43 @@ class GpkController extends Controller
                 ->sortByDesc('sort_date')->values(),
             $request
         );
+        $gpkNotes = CatatanPendampinganGpk::query()
+            ->where('id_siswa', $siswa->getKey())
+            ->with('gpk')
+            ->latest('tanggal_catatan')
+            ->latest('id_catatan_pendampingan_gpk')
+            ->get();
 
-        return view('dev.gpk.students.show', $this->context($gpk) + compact('siswa', 'history'));
+        return view('dev.gpk.students.show', $this->context($gpk) + compact('siswa', 'history', 'gpkNotes'));
+    }
+
+    public function createStudentNote(Request $request, Siswa $siswa): View
+    {
+        $gpk = $this->gpk($request);
+        $this->ensureAssigned($gpk, $siswa);
+
+        return view('dev.gpk.students.note-form', $this->context($gpk) + [
+            'siswa' => $siswa->load('kelas'),
+        ]);
+    }
+
+    public function storeStudentNote(Request $request, Siswa $siswa): RedirectResponse
+    {
+        $gpk = $this->gpk($request);
+        $this->ensureAssigned($gpk, $siswa);
+        $data = $request->validate([
+            'tanggal_catatan' => ['required', 'date', 'before_or_equal:today'],
+            'catatan' => ['required', 'string', 'max:10000'],
+            'tindak_lanjut' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        CatatanPendampinganGpk::query()->create($data + [
+            'id_siswa' => $siswa->getKey(),
+            'id_gpk' => $gpk->getKey(),
+        ]);
+
+        return redirect()->route('dev.gpk.students.show', $siswa)
+            ->with('success', 'Catatan pendampingan berhasil disimpan.');
     }
 
     public function notes(Request $request): View

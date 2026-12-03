@@ -92,11 +92,6 @@ class GuruMapelController extends Controller
         return $this->page('students.show', ['student' => $student, 'history' => $history->sortByDesc(fn ($item) => $item['note']->tanggal_catatan)->take(5), 'historySource' => $historySource]);
     }
 
-    public function recommendations(int $siswa)
-    {
-        return $this->page('recommendations.show', ['student' => $this->access->student($this->guru(), $siswa)]);
-    }
-
     public function create(int $siswa)
     {
         return $this->form($siswa);

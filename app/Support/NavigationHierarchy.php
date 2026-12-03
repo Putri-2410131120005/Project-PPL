@@ -116,6 +116,7 @@ class NavigationHierarchy
 
             // GPK detail hierarchy.
             'dev.gpk.students.show' => ['dev.gpk.students.index', [], ['cari', 'tingkat', 'page']],
+            'dev.gpk.students.notes.create' => ['dev.gpk.students.show', ['siswa' => $parameter('siswa')], []],
             'dev.gpk.notes.show' => ['dev.gpk.notes.index', [], ['status', 'jenis', 'cari', 'page']],
             'dev.gpk.recaps.show' => ['dev.gpk.recaps.index', [], ['semester', 'tahun_ajaran', 'tingkat', 'cari', 'page']],
             'dev.gpk.recaps.pdf.preview' => ['dev.gpk.recaps.show', ['siswa' => $parameter('siswa')], ['semester', 'tahun_ajaran']],
@@ -124,7 +125,6 @@ class NavigationHierarchy
 
             // Tim Inklusi detail hierarchy.
             'dev.tim-inklusi.students.show' => ['dev.tim-inklusi.students.index', [], ['cari', 'tingkat', 'page']],
-            'dev.tim-inklusi.students.recommendation' => ['dev.tim-inklusi.students.show', ['siswa' => $parameter('siswa')], []],
             'dev.tim-inklusi.development-notes.show' => ['dev.tim-inklusi.students.show', ['siswa' => $parameter('siswa')], []],
             'dev.tim-inklusi.notes.create' => ['dev.tim-inklusi.students.show', ['siswa' => $parameter('siswa')], []],
             'dev.tim-inklusi.notes.show' => ['dev.tim-inklusi.notes.index', [], ['status', 'cari', 'page']],
@@ -159,7 +159,6 @@ class NavigationHierarchy
         return match ($suffix) {
             'students.index', 'notes.status' => [$prefix.'dashboard', [], []],
             'students.show' => [$prefix.'students.index', [], ['q', 'tingkat', 'page']],
-            'recommendations.show' => [$prefix.'students.show', ['siswa' => $parameter('siswa')], []],
             'references.show' => [$prefix.'students.show', ['siswa' => $this->referenceStudentId($request)], []],
             'notes.create' => [$prefix.'students.show', ['siswa' => $parameter('siswa')], []],
             'notes.show' => [$prefix.'notes.status', [], ['q', 'status', 'page']],

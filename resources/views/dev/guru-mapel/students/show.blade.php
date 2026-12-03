@@ -5,7 +5,7 @@
     @php($companions = $student->relasiPendampingSiswa->map->pendamping->filter(fn ($person) => $person && $person->status_akun === 'Aktif' && in_array($person->role?->nama_role, ['Tim Inklusi', 'GPK'], true))->pluck('nama')->join(', '))
     <section class="abk-panel abk-student-profile">
         <div class="abk-student-identity"><x-preview.student-avatar :student="$student" /><div><h2>{{ $student->nama_siswa }}</h2><p>{{ $student->kelas?->nama_kelas ?: 'Tanpa kelas' }} <span>&bull;</span> NIS {{ $student->nis }}</p><span class="abk-need-pill">{{ $student->kebutuhan_khusus ?: 'Kebutuhan belum dicatat' }}</span></div></div>
-        <div class="abk-profile-actions"><small>Guru Pendamping</small><strong>{{ $companions ?: 'Belum tersedia' }}</strong><small class="mt-2">Aksi</small><a class="abk-dark-button" href="{{ route($guruRoutePrefix.'notes.create', $student) }}">Tambah Catatan Perkembangan</a><a class="abk-dark-button" href="{{ route($guruRoutePrefix.'recommendations.show', $student) }}">Lihat Rekomendasi</a></div>
+        <div class="abk-profile-actions"><small>Guru Pendamping</small><strong>{{ $companions ?: 'Belum tersedia' }}</strong><small class="mt-2">Aksi</small><a class="abk-dark-button" href="{{ route($guruRoutePrefix.'notes.create', $student) }}">Tambah Catatan Perkembangan</a></div>
     </section>
 
     <h2 class="abk-section-heading">Riwayat perkembangan</h2>

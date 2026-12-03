@@ -80,47 +80,6 @@ class TimInklusiController extends Controller
         return view('dev.tim-inklusi.students.show', array_merge($this->viewContext($pendamping), compact('siswa', 'history', 'historySource')));
     }
 
-    public function recommendation(Request $request, Siswa $siswa): View
-    {
-        // Menampilkan rekomendasi berdasarkan perkembangan siswa.
-        $pendamping = $this->pendamping($request);
-        $this->ensureAssigned($pendamping, $siswa);
-
-        $recommendations = collect();
-        CatatanPendampingan::query()
-            ->where('id_siswa', $siswa->getKey())
-            ->where('status_pengajuan', 'Terverifikasi')
-            ->latest('tanggal_catatan')
-            ->limit(10)
-            ->get()
-            ->each(function ($note) use ($recommendations) {
-                if (filled($note->tindak_lanjut)) {
-                    $recommendations->push(['title' => 'Tindak Lanjut Pendampingan', 'body' => $note->tindak_lanjut, 'date' => $note->tanggal_catatan]);
-                }
-                if (filled($note->kendala)) {
-                    $recommendations->push(['title' => 'Kebutuhan Dukungan', 'body' => $note->kendala, 'date' => $note->tanggal_catatan]);
-                }
-            });
-        CatatanPerkembangan::query()
-            ->where('id_siswa', $siswa->getKey())
-            ->where('status_pengajuan', 'Terverifikasi')
-            ->latest('tanggal_catatan')
-            ->limit(10)
-            ->get()
-            ->each(function ($note) use ($recommendations) {
-                foreach ([['Tindakan Guru', $note->tindakan], ['Hasil Tindakan', $note->hasil_tindakan], ['Catatan Tambahan', $note->catatan_tambahan]] as [$title, $body]) {
-                    if (filled($body)) {
-                        $recommendations->push(compact('title', 'body') + ['date' => $note->tanggal_catatan]);
-                    }
-                }
-            });
-
-        return view('dev.tim-inklusi.students.recommendation', array_merge($this->viewContext($pendamping), [
-            'siswa' => $siswa,
-            'recommendations' => $recommendations->sortByDesc('date')->take(8)->values(),
-        ]));
-    }
-
     public function createNote(Request $request, Siswa $siswa): View
     {
         // Menampilkan form pembuatan catatan pendampingan.

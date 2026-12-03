@@ -7,7 +7,7 @@
             <x-preview.student-avatar :student="$siswa" />
             <div><h2>{{ $siswa->nama_siswa }}</h2><p>{{ $siswa->kelas?->nama_kelas ?: 'Tanpa kelas' }} <span>•</span> NIS {{ $siswa->nis }}</p><span class="abk-need-pill">{{ $siswa->kebutuhan_khusus ?: 'Kebutuhan belum dicatat' }}</span></div>
         </div>
-        <div class="abk-profile-actions"><small>Guru Pendamping</small><strong>{{ $pendamping->nama }}</strong><small class="mt-2">Aksi</small><a class="abk-dark-button" href="{{ route('dev.tim-inklusi.notes.create', $siswa) }}">Tambah Catatan Pendamping</a><a class="abk-dark-button" href="{{ route('dev.tim-inklusi.students.recommendation', $siswa) }}">Lihat Rekomendasi</a></div>
+        <div class="abk-profile-actions"><small>Guru Pendamping</small><strong>{{ $pendamping->nama }}</strong><small class="mt-2">Aksi</small><a class="abk-dark-button" href="{{ route('dev.tim-inklusi.notes.create', $siswa) }}">Tambah Catatan Pendamping</a></div>
     </section>
 
     <h2 class="abk-section-heading">Riwayat perkembangan</h2>
